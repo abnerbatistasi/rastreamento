@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Dispositivo Perdido</title>
+  <style>
+    body { font-family: Arial; text-align: center; padding: 30px; }
+    #status { margin-top: 20px; padding: 15px; background: #e6f7ff; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>📱 Modo Dispositivo Perdido</h1>
+  <p>Enviando localização em tempo real...</p>
+  <div id="status">Aguardando permissão de localização...</div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const id = urlParams.get('id');
+
+    if (!id) {
+      document.body.innerHTML = '<h2>❌ Link inválido</h2>';
+      throw new Error('ID ausente');
+    }
+
+    const statusDiv = document.getElementById('status');
+    const ws = new WebSocket(`ws://${window.location.host}/device?id=${id}`);
+
+    ws.onopen = () => {
+      statusDiv.textContent = 'Conectado ao servidor. Solicitando localização...';
+    };
+
+    ws.onerror = () => {
+      statusDiv.textContent = '❌ Erro na conexão.';
+    };
+
+    if (navigator.geolocation) {
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ latitude, longitude }));
+            statusDiv.innerHTML = `
+              ✅ Localização enviada!<br>
+              Lat: ${latitude.toFixed(6)}<br>
+              Lng: ${longitude.toFixed(6)}<br>
+              Atualizado: ${new Date().toLocaleTimeString()}
+            `;
+          }
+        },
+        (err) => {
+          statusDiv.innerHTML = `❌ Erro na geolocalização: ${err.message}`;
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 5000
+        }
+      );
+    } else {
+      statusDiv.textContent = '❌ Geolocalização não suportada.';
+    }
+  </script>
+</body>
+</html>
